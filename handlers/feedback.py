@@ -4,7 +4,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.enums import ParseMode
 from aiogram import Bot
-
+from utils.security import parse_sdg_id
 from database import AsyncSessionLocal
 from models import Feedback
 from utils.constants import SDG_TITLES
@@ -23,7 +23,11 @@ user_feedback = {}  # user_id -> {"sdg_id": x, "usefulness": x, ...}
 @router.callback_query(F.data.startswith("rate_"))
 async def start_feedback(callback: CallbackQuery, state: FSMContext):
     """Запуск первого опроса"""
-    sdg_num = int(callback.data.split("_")[1])
+    sdg_num = parse_sdg_id(callback.data.split("_")[1])
+    if not sdg_num:
+        await callback.answer("❌ Некорректный номер ЦУР", show_alert=True)
+        return
+
     
     await state.update_data(sdg_id=sdg_num)
     user_feedback[callback.from_user.id] = {"sdg_id": sdg_num}

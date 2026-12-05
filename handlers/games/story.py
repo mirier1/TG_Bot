@@ -152,7 +152,9 @@ async def start_story_game(callback: CallbackQuery, state: FSMContext):
 async def story_next(callback: CallbackQuery, state: FSMContext):
     cur_state = await state.get_state()
     data = await state.get_data()
-
+    if "scores" not in data:
+        await callback.answer("⚠️ Сессия игры устарела. Начните заново через меню.", show_alert=True)
+        return
     try:
         await callback.message.edit_reply_markup(reply_markup=None)
     except:
@@ -201,6 +203,9 @@ async def story_next(callback: CallbackQuery, state: FSMContext):
 async def story_option(callback: CallbackQuery, state: FSMContext):
     label = callback.data.replace("story_opt_", "")
     data = await state.get_data()
+    if "scores" not in data:
+        await callback.answer("⚠️ Сессия игры устарела. Начните заново через меню.", show_alert=True)
+        return
 
     qid = data.get("qid")
     scores = data.get("scores", dict(engine.initial_scores))
@@ -259,7 +264,7 @@ async def story_option(callback: CallbackQuery, state: FSMContext):
 @router.callback_query(F.data == "story_end")
 async def story_end(callback: CallbackQuery, state: FSMContext):
     data = await state.get_data()
-    age_group = data.get("age_group")
+    age_group = data.get("age_group") or "9-11"
     scores = data.get("scores", {})
 
     if scores:

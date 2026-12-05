@@ -45,7 +45,7 @@ async def start_ambassador_form(callback: CallbackQuery, state: FSMContext):
 @router.message(AmbassadorForm.name)
 async def process_name(message: Message, state: FSMContext):
     """Обработка имени"""
-    if len(message.text) < 2:
+    if not message.text or len(message.text.strip()) < 2:
         await message.answer("❌ Слишком короткое имя. Введите имя и фамилию:")
         return
     
@@ -59,8 +59,12 @@ async def process_name(message: Message, state: FSMContext):
 @router.message(AmbassadorForm.age)
 async def process_age(message: Message, state: FSMContext):
     """Обработка возраста"""
+    if not message.text:
+        await message.answer("❌ Пожалуйста, введите возраст числом:")
+        return
+
     try:
-        age = int(message.text)
+        age = int(message.text.strip())
         if age < 7 or age > 100:
             await message.answer("❌ Возраст должен быть от 7 до 100 лет. Введите корректный возраст:")
             return
@@ -75,10 +79,11 @@ async def process_age(message: Message, state: FSMContext):
     )
     await state.set_state(AmbassadorForm.institution)
 
+
 @router.message(AmbassadorForm.institution)
 async def process_institution(message: Message, state: FSMContext):
     """Обработка учебного заведения"""
-    if len(message.text) < 2:
+    if not message.text or len(message.text.strip()) < 2:
         await message.answer("❌ Введите корректное название:")
         return
     
@@ -92,7 +97,7 @@ async def process_institution(message: Message, state: FSMContext):
 @router.message(AmbassadorForm.city)
 async def process_city(message: Message, state: FSMContext):
     """Обработка города"""
-    if len(message.text) < 2:
+    if not message.text or len(message.text.strip()) < 2:
         await message.answer("❌ Введите корректное название города:")
         return
     
@@ -132,7 +137,7 @@ async def process_role(callback: CallbackQuery, state: FSMContext):
 @router.message(AmbassadorForm.contact)
 async def process_contact(message: Message, state: FSMContext):
     """Обработка контакта и показ подтверждения"""
-    if len(message.text) < 5:
+    if not message.text or len(message.text.strip()) < 5:
         await message.answer("❌ Введите корректный контакт:")
         return
     

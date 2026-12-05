@@ -37,7 +37,7 @@ async def start_waste_game(callback: CallbackQuery, state: FSMContext):
 
 async def ask_waste_question(callback: CallbackQuery, state: FSMContext):
     data = await state.get_data()
-    
+    if "step" not in data: await callback.answer("⚠️ Игра устарела, начните заново.", show_alert=True); return
     item_name = random.choice(list(WASTE_ITEMS.keys()))
     correct_category = WASTE_ITEMS[item_name]
     
@@ -74,7 +74,7 @@ async def ask_waste_question(callback: CallbackQuery, state: FSMContext):
 async def handle_waste_answer(callback: CallbackQuery, state: FSMContext):
     selected_category = callback.data.replace("waste_answer_", "")
     data = await state.get_data()
-    
+    if "step" not in data: await callback.answer("⚠️ Игра устарела, начните заново.", show_alert=True); return
     if selected_category == data["correct_category"]:
         data["score"] += 10
         result_text = f"✅ **Правильно!** {data['current_item']} — это {data['correct_category']}!"

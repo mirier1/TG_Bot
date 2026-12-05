@@ -1,5 +1,5 @@
 import asyncio
-from aiogram import Bot, Dispatcher, BaseMiddleware
+from aiogram import Bot, Dispatcher, BaseMiddleware, F
 from aiogram.types import Message, CallbackQuery
 from aiogram.enums import ChatType
 from config import BOT_TOKEN, ADMIN_CHAT_ID
@@ -20,6 +20,23 @@ from handlers.contest import router as contest_router
 from handlers.admin_content import router as admin_content_router
 
 from aiogram.types import BotCommand 
+
+# Подключаем пользовательские роутеры только для личных сообщений (кроме admin_router и contest_router, которые работают и в админ-чате)
+for r in (
+    sdg_router,
+    main_menu_router,
+    start_router,
+    settings_router,
+    questions_router,
+    quiz_router,
+    games_router,
+    ambassador_router,
+    feedback_router,
+):
+    r.message.filter(F.chat.type == ChatType.PRIVATE)
+    r.callback_query.filter(F.message.chat.type == ChatType.PRIVATE)
+
+
 
 # --- MIDDLEWARE ДЛЯ БЛОКИРОВКИ БОТА В АДМИН-ЧАТЕ ---
 class AdminChatBlocker(BaseMiddleware):

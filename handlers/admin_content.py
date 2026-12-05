@@ -128,6 +128,9 @@ async def start_edit_video(callback: CallbackQuery, state: FSMContext):
     )
     await callback.answer()
 
+import html
+from utils.security import is_safe_public_url
+
 # Прием текста
 @router.message(ContentForm.waiting_text, F.func(lambda msg: msg.from_user.id in ADMIN_IDS))
 async def save_text(message: Message, state: FSMContext):
@@ -137,7 +140,8 @@ async def save_text(message: Message, state: FSMContext):
 
     data = await state.get_data()
     sdg_id, age = data['sdg_id'], data['age_group']
-    new_text = message.text
+    # Экранируем спецсимволы HTML (<, >, &), чтобы не сломать ParseMode.HTML при выводе
+    new_text = html.escape(message.text.strip())
 
     async with AsyncSessionLocal() as session:
         stmt = insert(SDGContent).values(
@@ -154,6 +158,7 @@ async def save_text(message: Message, state: FSMContext):
     await message.answer("✅ Текст успешно сохранен!")
     await show_content_menu(message, sdg_id, age, edit_message=False)
 
+
 # Прием видео
 @router.message(ContentForm.waiting_video, F.func(lambda msg: msg.from_user.id in ADMIN_IDS))
 async def save_video(message: Message, state: FSMContext):
@@ -165,17 +170,11 @@ async def save_video(message: Message, state: FSMContext):
     sdg_id, age = data['sdg_id'], data['age_group']
     url = message.text.strip()
 
-    parsed = urlparse(url)
-    if parsed.scheme != "https" or not parsed.netloc or "." not in parsed.netloc:
-        await message.answer(
-            "❌ Небезопасная или некорректная ссылка.\n"
-            "Ссылка должна начинаться строго с <b>https://</b> и вести на реальный сайт.\n"
-            "Попробуйте еще раз:",
-            parse_mode="HTML"
-        )
+    is_ok, err_msg = is_safe_public_url(url, check_allowlist=True)
+    if not is_ok:
+        await message.answer(f"❌ {html.escape(err_msg)}\nПопробуйте еще раз:", parse_mode="HTML")
         return
 
-    # Восстановленный блок сохранения в БД:
     async with AsyncSessionLocal() as session:
         stmt = insert(SDGContent).values(
             sdg_id=sdg_id, age_group=age, description="Текст будет добавлен позже.", video_url=url
@@ -190,6 +189,9 @@ async def save_video(message: Message, state: FSMContext):
     await state.clear()
     await message.answer("✅ Ссылка на видео сохранена!")
     await show_content_menu(message, sdg_id, age, edit_message=False)
+
+
+
 
 # Очистка контента
 @router.callback_query(F.data.startswith("edit_clear_"), F.func(is_admin_cb))

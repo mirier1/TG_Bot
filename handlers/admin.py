@@ -416,7 +416,7 @@ async def cancel_broadcast(message: Message, state: FSMContext):
     )
 
 # 2. Обработка сообщения для рассылки (команды через / игнорируются)
-@router.message(BroadcastState.waiting_for_message, ~F.text.startswith("/"), F.func(is_admin))
+@router.message(BroadcastState.waiting_for_message, ~(F.text & F.text.startswith("/")), F.func(is_admin))
 async def process_broadcast(message: Message, state: FSMContext, bot: Bot):
     await state.clear()
 

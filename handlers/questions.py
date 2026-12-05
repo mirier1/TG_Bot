@@ -52,7 +52,7 @@ async def process_question(message: Message, state: FSMContext, bot):
         await message.answer("❌ Системная ошибка: админ-чат не настроен")
         return
         
-    if len(message.text) < 5:
+    if not message.text or len(message.text.strip()) < 5:
         await message.answer("❌ Вопрос слишком короткий. Минимум 5 символов.\nПопробуйте еще раз.")
         return
     

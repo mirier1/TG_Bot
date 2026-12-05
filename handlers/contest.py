@@ -10,6 +10,8 @@ from models import VideoContest, BotSettings
 from keyboards.contest_kb import get_contest_start_kb, get_contest_admin_kb
 from keyboards.main_menu_kb import get_main_kb
 from config import ADMIN_CHAT_ID, ADMIN_IDS
+import html
+
 
 router = Router()
 
@@ -67,26 +69,38 @@ async def wrong_video_format(message: Message):
 
 @router.message(ContestForm.waiting_description)
 async def process_description(message: Message, state: FSMContext, bot: Bot):
+    if not message.text:
+        await message.answer("❌ Пожалуйста, отправьте текстовый комментарий.")
+        return
+
     data = await state.get_data()
     video_file_id = data.get("video_file_id")
-    
+    if not video_file_id:
+        await state.clear()
+        await message.answer("❌ Сессия устарела. Начните загрузку заново.", reply_markup=get_main_kb())
+        return
+
+    raw_user = message.from_user.username or message.from_user.first_name or "Пользователь"
+    safe_user = html.escape(raw_user)
+    safe_comment = html.escape(message.text.strip()[:1000])
+
     async with AsyncSessionLocal() as session:
         contest_entry = VideoContest(
             user_id=message.from_user.id,
-            username=message.from_user.username or message.from_user.first_name,
+            username=raw_user,
             video_file_id=video_file_id,
-            description=message.text
+            description=message.text.strip()[:1000]
         )
         session.add(contest_entry)
         await session.flush()
-        
+
         admin_text = (
             f"🎬 <b>Новая заявка на конкурс!</b>\n\n"
             f"<b>ID заявки:</b> {contest_entry.id}\n"
-            f"<b>От:</b> @{contest_entry.username} (ID: {message.from_user.id})\n"
-            f"<b>Комментарий:</b> {message.text}\n"
+            f"<b>От:</b> @{safe_user} (ID: {message.from_user.id})\n"
+            f"<b>Комментарий:</b> {safe_comment}\n"
         )
-        
+
         try:
             await bot.send_video(
                 chat_id=ADMIN_CHAT_ID,
@@ -103,9 +117,9 @@ async def process_description(message: Message, state: FSMContext, bot: Bot):
                 reply_markup=get_contest_admin_kb(contest_entry.id),
                 parse_mode=ParseMode.HTML
             )
-            
+
         await session.commit()
-    
+
     await message.answer(
         "🎉 <b>Спасибо! Ваша заявка отправлена на рассмотрение жюри.</b>",
         reply_markup=get_main_kb(),

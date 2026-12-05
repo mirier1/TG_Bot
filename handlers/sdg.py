@@ -12,6 +12,8 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 # ДОБАВЛЕНО:
 from database import AsyncSessionLocal
 from models import User, SDGContent
+from utils.security import parse_sdg_id
+
 
 router = Router()
 
@@ -39,7 +41,10 @@ async def show_sdg_list(update: Message | CallbackQuery):
 
 @router.callback_query(F.data.startswith("sdg_"))
 async def show_sdg_detail(callback: CallbackQuery):
-    sdg_num = int(callback.data.split("_")[1])
+    sdg_num = parse_sdg_id(callback.data.split("_")[1])
+    if not sdg_num:
+        await callback.answer("❌ Некорректный номер ЦУР", show_alert=True)
+        return
 
     # Получаем возраст пользователя
     async with AsyncSessionLocal() as session:
@@ -101,7 +106,11 @@ async def back_to_main_menu_handler(callback: CallbackQuery):
 @router.callback_query(F.data.startswith("back_to_sdg_"))
 async def back_to_lecture(callback: CallbackQuery):
     """Возврат к лекции с полным меню"""
-    sdg_num = int(callback.data.split("_")[3])
+    sdg_num = parse_sdg_id(callback.data.split("_")[3])
+    if not sdg_num:
+        await callback.answer("❌ Некорректный номер ЦУР", show_alert=True)
+        return
+
     
     # Тут тоже нужно подтянуть контент, чтобы не потерять текст при возврате
     async with AsyncSessionLocal() as session:
@@ -131,7 +140,11 @@ async def back_to_lecture(callback: CallbackQuery):
 @router.callback_query(F.data.startswith("video_"))
 async def show_sdg_video(callback: CallbackQuery):
     """Обработчик кнопки 'Видео'"""
-    sdg_num = int(callback.data.split("_")[1])
+    sdg_num = parse_sdg_id(callback.data.split("_")[1])
+    if not sdg_num:
+        await callback.answer("❌ Некорректный номер ЦУР", show_alert=True)
+        return
+
     
     # Ищем ссылку на видео в базе данных
     async with AsyncSessionLocal() as session:
@@ -163,8 +176,11 @@ async def show_sdg_video(callback: CallbackQuery):
 @router.callback_query(F.data.startswith("more_"))
 async def show_sdg_more(callback: CallbackQuery):
     """Обработчик кнопки 'Подробнее'"""
-    sdg_num = int(callback.data.split("_")[1])
-    
+    sdg_num = parse_sdg_id(callback.data.split("_")[1])
+    if not sdg_num:
+        await callback.answer("❌ Некорректный номер ЦУР", show_alert=True)
+        return
+
     # Берем официальный длинный текст из constants.py
     title = SDG_TITLES.get(sdg_num, f"ЦУР {sdg_num}")
     
