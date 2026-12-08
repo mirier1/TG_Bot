@@ -17,19 +17,15 @@ def get_contest_admin_kb(contest_id: int):
     return builder.as_markup()
 
 
-def get_jury_kb(contest_id: int, index: int, total: int, user_vote: int | None):
+def get_jury_kb(contest_id: int, index: int, total: int):
     builder = InlineKeyboardBuilder()
 
-    # Кнопки оценок от 1 до 5 (если админ уже голосовал — отмечаем выбранную оценку галочкой)
-    star_buttons = []
-    for score in range(1, 6):
-        label = f"✅ {score}⭐" if user_vote == score else f"{score}⭐"
-        star_buttons.append(
-            InlineKeyboardButton(text=label, callback_data=f"jury_vote_{contest_id}_{score}_{index}")
-        )
+    star_buttons = [
+        InlineKeyboardButton(text=f"{score}⭐", callback_data=f"jury_vote_{contest_id}_{score}_{index}")
+        for score in range(1, 6)
+    ]
     builder.row(*star_buttons)
 
-    # Навигация по работам (листание)
     nav_buttons = []
     if index > 0:
         nav_buttons.append(InlineKeyboardButton(text="⬅️ Пред.", callback_data=f"jury_page_{index - 1}"))

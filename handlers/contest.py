@@ -131,7 +131,7 @@ async def process_description(message: Message, state: FSMContext, bot: Bot):
         type_label = "🖼 Фото" if media_type == "photo" else "🎬 Видео" if media_type == "video" else "📎 Файл"
         admin_text = (
             f"{type_label} <b>Новая заявка на конкурс!</b>\n\n"
-            f"<b>ID заявки:</b> {contest_entry.id}\n"
+            f"<b>ID заявки:</b> <code>{contest_entry.id}</code>\n"
             f"<b>От:</b> @{safe_user} (ID: <code>{message.from_user.id}</code>)\n"
             f"<b>Комментарий:</b> {safe_comment}\n"
         )
@@ -262,25 +262,17 @@ async def _render_jury_card(callback: CallbackQuery, bot: Bot, index: int):
         votes_count = votes_count or 0
         avg_str = f"{avg_score:.2f}" if avg_score else "0.00"
 
-        user_vote_stmt = select(ContestVote.score).where(
-            (ContestVote.contest_id == entry.id) &
-            (ContestVote.admin_id == callback.from_user.id)
-        )
-        user_vote = await session.scalar(user_vote_stmt)
-
     safe_author = html.escape(str(entry.username or f"ID {entry.user_id}"))
     safe_desc = html.escape(str(entry.description or "Без описания"))
-    vote_status = f"Ваша оценка: <b>{user_vote}⭐</b> (голос учтён)" if user_vote else "Вы ещё не голосовали"
 
     caption = (
         f"🏆 <b>Жюри конкурса «Я есть ЦУР»</b>\n"
-        f"Работа <b>#{entry.id}</b> ({index + 1} из {total})\n\n"
+        f"Работа <code>#{entry.id}</code> ({index + 1} из {total})\n\n"
         f"👤 <b>Автор:</b> @{safe_author}\n"
         f"📝 <b>Описание:</b> {safe_desc}\n\n"
-        f"📊 <b>Средний балл:</b> {avg_str}⭐ (голосов: {votes_count})\n"
-        f"🗳 {vote_status}"
+        f"📊 <b>Средний балл:</b> {avg_str}⭐ (голосов: {votes_count})"
     )
-    kb = get_jury_kb(entry.id, index, total, user_vote)
+    kb = get_jury_kb(entry.id, index, total)
 
     try:
         await callback.message.delete()
@@ -416,10 +408,10 @@ def _format_leaderboard_text(rows, public: bool = False) -> str:
         author = html.escape(str(row.username or f"Участник #{row.id}"))
         avg_val = float(row.avg_score)
         if public:
-            lines.append(f"{medal} <b>@{author}</b> (работа #{row.id}) — <b>{avg_val:.2f}⭐</b>")
+            lines.append(f"{medal} <b>@{author}</b> (работа <code>#{row.id}</code>) — <b>{avg_val:.2f}⭐</b>")
         else:
             lines.append(
-                f"{medal} <b>#{row.id}</b> | @{author} — <b>{avg_val:.2f}⭐</b> "
+                f"{medal} <code>#{row.id}</code> | @{author} — <b>{avg_val:.2f}⭐</b> "
                 f"(голосов: {row.votes}, сумма: {row.total_score})"
             )
 

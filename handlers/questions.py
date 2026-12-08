@@ -112,14 +112,21 @@ async def process_question(message: Message, state: FSMContext, bot):
         session.add(question)
         await session.flush()
 
+        reply_btn_kb = InlineKeyboardBuilder().row(
+            InlineKeyboardButton(
+                text=f"✍️ Ответить на вопрос #{question.id}",
+                callback_data=f"reply_q_{question.id}"
+            )
+        ).as_markup()
+
         admin_msg = await bot.send_message(
             ADMIN_CHAT_ID,
-            f"❓ <b>Вопрос #{question.id}</b>\n"
+            f"❓ <b>Вопрос</b> <code>#{question.id}</code>\n"
             f"<b>От:</b> {html.escape(raw_user)} (ID: <code>{question.user_id}</code>)\n"
             f"<b>Время:</b> {question.created_at.strftime('%H:%M %d.%m.%Y')}\n"
             f"─────────────────\n"
-            f"{html.escape(clean_text)}\n\n"
-            f"Ответить: <code>/reply {question.id} [текст ответа]</code>",
+            f"{html.escape(clean_text)}",
+            reply_markup=reply_btn_kb,
             parse_mode=ParseMode.HTML
         )
 
