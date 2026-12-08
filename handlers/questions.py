@@ -1,32 +1,73 @@
 from aiogram import Router, F
-from aiogram.types import Message, CallbackQuery
+from aiogram.types import Message, CallbackQuery, InlineKeyboardButton
 from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
 from aiogram.enums import ParseMode
+from aiogram.utils.keyboard import InlineKeyboardBuilder
+import html
 
 from database import AsyncSessionLocal
 from models import Question
 from keyboards.main_menu_kb import get_main_kb
 from handlers.states.question_states import QuestionForm
 from config import ADMIN_CHAT_ID
-from sqlalchemy import select
 
 router = Router()
 
-# Запуск режима вопроса
+
+def get_question_cancel_kb():
+    builder = InlineKeyboardBuilder()
+    builder.row(InlineKeyboardButton(text="❌ Отменить вопрос", callback_data="question_cancel"))
+    return builder.as_markup()
+
+
+def get_after_question_kb():
+    builder = InlineKeyboardBuilder()
+    builder.row(InlineKeyboardButton(text="❓ Задать ещё вопрос", callback_data="menu_question"))
+    builder.row(InlineKeyboardButton(text="🏠 В главное меню", callback_data="back_to_main_menu"))
+    return builder.as_markup()
+
+
 @router.callback_query(F.data == "menu_question")
 async def ask_question_start(callback: CallbackQuery, state: FSMContext):
+    await state.clear()
     await state.set_state(QuestionForm.text)
-    await callback.message.answer(
-        "📝 **Задайте вопрос эксперту**\n\n"
-        "Напишите ваш вопрос и мы отправим его специалисту.\n"
-        "Ответ придёт в этом же чате.\n\n"
-        "Для отмены используйте /cancel",
-        parse_mode=ParseMode.MARKDOWN,
+    text = (
+        "📝 <b>Задайте вопрос эксперту</b>\n\n"
+        "Напишите ваш вопрос одним сообщением, и мы отправим его специалисту.\n"
+        "Ответ придёт в этом же чате."
     )
+    try:
+        await callback.message.edit_text(
+            text,
+            reply_markup=get_question_cancel_kb(),
+            parse_mode=ParseMode.HTML,
+        )
+    except Exception:
+        await callback.message.answer(
+            text,
+            reply_markup=get_question_cancel_kb(),
+            parse_mode=ParseMode.HTML,
+        )
     await callback.answer()
 
-# Отмена вопроса
+
+@router.callback_query(F.data == "question_cancel")
+async def cancel_question_cb(callback: CallbackQuery, state: FSMContext):
+    await state.clear()
+    try:
+        await callback.message.edit_text(
+            "❌ Вопрос отменён.\n\nГлавное меню:",
+            reply_markup=get_main_kb()
+        )
+    except Exception:
+        await callback.message.answer(
+            "❌ Вопрос отменён.\n\nГлавное меню:",
+            reply_markup=get_main_kb()
+        )
+    await callback.answer()
+
+
 @router.message(Command("cancel"))
 async def cancel_question(message: Message, state: FSMContext):
     await state.clear()
@@ -40,53 +81,55 @@ async def cancel_question(message: Message, state: FSMContext):
         return
 
     await message.answer(
-        "❌ Вопрос отменён.",
+        "❌ Действие отменено.\n\nГлавное меню:",
         reply_markup=get_main_kb()
     )
 
 
-# Приём вопроса от пользователя
 @router.message(QuestionForm.text)
 async def process_question(message: Message, state: FSMContext, bot):
     if not ADMIN_CHAT_ID:
         await message.answer("❌ Системная ошибка: админ-чат не настроен")
         return
-        
+
     if not message.text or len(message.text.strip()) < 5:
-        await message.answer("❌ Вопрос слишком короткий. Минимум 5 символов.\nПопробуйте еще раз.")
+        await message.answer(
+            "❌ Вопрос слишком короткий. Минимум 5 символов текста.\nПопробуйте ещё раз:",
+            reply_markup=get_question_cancel_kb()
+        )
         return
-    
-    # Сохраняем в БД
+
+    clean_text = message.text.strip()
+    raw_user = message.from_user.username or message.from_user.first_name or "Пользователь"
+
     async with AsyncSessionLocal() as session:
         question = Question(
             user_id=message.from_user.id,
-            user_name=message.from_user.username or message.from_user.first_name,
+            user_name=raw_user,
             message_id=message.message_id,
-            text=message.text
+            text=clean_text
         )
         session.add(question)
-        await session.flush()  # Получаем ID вопроса
-        
-        # Отправляем в админ-чат
+        await session.flush()
+
         admin_msg = await bot.send_message(
             ADMIN_CHAT_ID,
-            f"❓ Вопрос #{question.id}\n"
-            f"От: {question.user_name} (ID: {question.user_id})\n"
-            f"Время: {question.created_at.strftime('%H:%M %d.%m.%Y')}\n"
+            f"❓ <b>Вопрос #{question.id}</b>\n"
+            f"<b>От:</b> {html.escape(raw_user)} (ID: <code>{question.user_id}</code>)\n"
+            f"<b>Время:</b> {question.created_at.strftime('%H:%M %d.%m.%Y')}\n"
             f"─────────────────\n"
-            f"{question.text}\n\n"
-            f"Ответить: /reply {question.id} [текст ответа]"
+            f"{html.escape(clean_text)}\n\n"
+            f"Ответить: <code>/reply {question.id} [текст ответа]</code>",
+            parse_mode=ParseMode.HTML
         )
-        
-        # Сохраняем ID сообщения в админ-чате
+
         question.admin_chat_message_id = admin_msg.message_id
         await session.commit()
-    
-    # Подтверждаем пользователю
-    await message.answer(
-        f"✅ Ваш вопрос отправлен эксперту!\n"
-        f"Ответ придёт в этом чате.",
-        reply_markup=get_main_kb()
-    )
-    
+
     await state.clear()
+    await message.answer(
+        "✅ <b>Ваш вопрос отправлен эксперту!</b>\n"
+        "Ответ придёт в этом чате.",
+        reply_markup=get_after_question_kb(),
+        parse_mode=ParseMode.HTML
+    )

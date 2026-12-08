@@ -2,6 +2,7 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from utils.constants import SHORT_SDG_TITLES
 
+
 def get_sdg_list_kb():
     """Клавиатура со списком 17 ЦУР (с краткими названиями)"""
     builder = InlineKeyboardBuilder()
@@ -12,7 +13,7 @@ def get_sdg_list_kb():
             callback_data=f"sdg_{num}"
         ))
 
-    builder.adjust(1)  # по одной кнопке в строке
+    builder.adjust(1)
     builder.row(InlineKeyboardButton(
         text="◀️ Назад в меню",
         callback_data="back_to_main_menu"
@@ -32,8 +33,15 @@ def get_sdg_detail_kb(sdg_num: int):
     ])
 
 
+def get_sdg_more_kb(sdg_num: int):
+    """Клавиатура для экрана 'Подробнее о ЦУР' с возвратом назад"""
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="◀️ Назад к ЦУР", callback_data=f"back_to_sdg_{sdg_num}")]
+    ])
+
+
 def get_sdg_back_kb(sdg_num: int):
-    """Клавиатура только с кнопкой 'Вернуться к лекции' (без квиза)"""
+    """Клавиатура только с кнопкой 'Вернуться к лекции'"""
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="◀️ Вернуться к лекции", callback_data=f"back_to_sdg_{sdg_num}")]
     ])

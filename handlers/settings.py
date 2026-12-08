@@ -9,14 +9,10 @@ from keyboards.settings_kb import get_settings_kb
 
 router = Router()
 
+
 @router.callback_query(F.data == "menu_settings")
 async def show_settings(callback: CallbackQuery):
-    try:
-        await callback.message.delete()
-    except:
-        pass
-    
-    await callback.message.answer(
+    await callback.message.edit_text(
         "⚙️ **Настройки профиля**\n\n"
         "Здесь вы можете изменить свои данные:",
         reply_markup=get_settings_kb(),
@@ -24,18 +20,15 @@ async def show_settings(callback: CallbackQuery):
     )
     await callback.answer()
 
+
 @router.callback_query(F.data == "settings_change_age")
 async def change_age(callback: CallbackQuery):
-    try:
-        await callback.message.delete()
-    except:
-        pass
-    
-    await callback.message.answer(
+    await callback.message.edit_text(
         "Выберите новую возрастную группу:",
         reply_markup=get_age_kb()
     )
     await callback.answer()
+
 
 @router.callback_query(F.data.startswith("age_"))
 async def process_new_age(callback: CallbackQuery):
@@ -44,12 +37,12 @@ async def process_new_age(callback: CallbackQuery):
         "age_5_8": "5-8",
         "age_9_11": "9-11",
     }
-    
+
     age_group = age_map.get(callback.data)
     if not age_group:
         await callback.answer("Ошибка выбора")
         return
-    
+
     async with AsyncSessionLocal() as session:
         stmt = select(User).where(User.id == callback.from_user.id)
         result = await session.execute(stmt)
@@ -57,14 +50,9 @@ async def process_new_age(callback: CallbackQuery):
         if user:
             user.age_group = age_group
             await session.commit()
-    
-    try:
-        await callback.message.delete()
-    except:
-        pass
-    
-    await callback.message.answer(
-        f"✅ Возрастная группа обновлена!\n\n"
+
+    await callback.message.edit_text(
+        "✅ Возрастная группа обновлена!\n\n"
         "Возвращаемся в главное меню:",
         reply_markup=get_main_kb()
     )

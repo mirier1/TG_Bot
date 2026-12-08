@@ -4,12 +4,13 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from aiogram.enums import ParseMode
-from urllib.parse import urlparse
+import html
 
 from database import AsyncSessionLocal
 from models import SDGContent
 from config import ADMIN_IDS
 from utils.constants import SHORT_SDG_TITLES
+from utils.security import is_safe_public_url
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 
@@ -49,7 +50,7 @@ async def choose_age(callback: CallbackQuery):
     await callback.message.edit_text(f"Выберите возрастную группу для ЦУР {sdg_id}:", reply_markup=builder.as_markup())
     await callback.answer()
 
-# 3. Меню редактирования (Показывает текущий контент и кнопки действий)
+# 3. Меню редактирования
 async def show_content_menu(message_or_callback, sdg_id: int, age_group: str, edit_message=True):
     async with AsyncSessionLocal() as session:
         stmt = select(SDGContent).where(
@@ -74,6 +75,7 @@ async def show_content_menu(message_or_callback, sdg_id: int, age_group: str, ed
     )
     builder.row(InlineKeyboardButton(text="🗑 Очистить контент", callback_data=f"edit_clear_{sdg_id}_{age_group}"))
     builder.row(InlineKeyboardButton(text="◀️ Назад к выбору возраста", callback_data=f"edit_sdg_{sdg_id}"))
+    builder.row(InlineKeyboardButton(text="🚪 Выйти в админ-меню", callback_data="admin_back_to_help"))
 
     if edit_message and hasattr(message_or_callback, 'message'):
         await message_or_callback.message.edit_text(text, reply_markup=builder.as_markup(), parse_mode=ParseMode.HTML)
@@ -82,7 +84,7 @@ async def show_content_menu(message_or_callback, sdg_id: int, age_group: str, ed
 
 @router.callback_query(F.data.startswith("edit_age_"), F.func(is_admin_cb))
 async def open_content_menu(callback: CallbackQuery, state: FSMContext):
-    await state.clear()  # Сбрасываем состояние, если нажали "Отмена" при вводе текста/видео
+    await state.clear()
     parts = callback.data.split("_")
     sdg_id = int(parts[2])
     age = parts[3]
@@ -99,12 +101,14 @@ async def start_edit_text(callback: CallbackQuery, state: FSMContext):
     await state.update_data(sdg_id=sdg_id, age_group=age, action="text")
     await state.set_state(ContentForm.waiting_text)
     
+    builder = InlineKeyboardBuilder()
+    builder.row(InlineKeyboardButton(text="◀️ Назад", callback_data=f"edit_age_{sdg_id}_{age}"))
+    builder.row(InlineKeyboardButton(text="🚪 Выйти в админ-меню", callback_data="admin_back_to_help"))
+    
     await callback.message.edit_text(
         f"✏️ Введите новый текст описания для ЦУР {sdg_id} (возраст: {age}).\n\n"
         f"Отправьте текст одним сообщением.",
-        reply_markup=InlineKeyboardBuilder().row(
-            InlineKeyboardButton(text="❌ Отмена", callback_data=f"edit_age_{sdg_id}_{age}")
-        ).as_markup()
+        reply_markup=builder.as_markup()
     )
     await callback.answer()
 
@@ -118,18 +122,17 @@ async def start_edit_video(callback: CallbackQuery, state: FSMContext):
     await state.update_data(sdg_id=sdg_id, age_group=age, action="video")
     await state.set_state(ContentForm.waiting_video)
     
+    builder = InlineKeyboardBuilder()
+    builder.row(InlineKeyboardButton(text="◀️ Назад", callback_data=f"edit_age_{sdg_id}_{age}"))
+    builder.row(InlineKeyboardButton(text="🚪 Выйти в админ-меню", callback_data="admin_back_to_help"))
+    
     await callback.message.edit_text(
         f"🎥 Отправьте ссылку на видео (YouTube/Rutube) для ЦУР {sdg_id} (возраст: {age}).\n\n"
         f"Ссылка должна начинаться строго с <b>https://</b>",
-        reply_markup=InlineKeyboardBuilder().row(
-            InlineKeyboardButton(text="❌ Отмена", callback_data=f"edit_age_{sdg_id}_{age}")
-        ).as_markup(),
+        reply_markup=builder.as_markup(),
         parse_mode="HTML"
     )
     await callback.answer()
-
-import html
-from utils.security import is_safe_public_url
 
 # Прием текста
 @router.message(ContentForm.waiting_text, F.func(lambda msg: msg.from_user.id in ADMIN_IDS))
@@ -140,7 +143,6 @@ async def save_text(message: Message, state: FSMContext):
 
     data = await state.get_data()
     sdg_id, age = data['sdg_id'], data['age_group']
-    # Экранируем спецсимволы HTML (<, >, &), чтобы не сломать ParseMode.HTML при выводе
     new_text = html.escape(message.text.strip())
 
     async with AsyncSessionLocal() as session:
@@ -157,7 +159,6 @@ async def save_text(message: Message, state: FSMContext):
     await state.clear()
     await message.answer("✅ Текст успешно сохранен!")
     await show_content_menu(message, sdg_id, age, edit_message=False)
-
 
 # Прием видео
 @router.message(ContentForm.waiting_video, F.func(lambda msg: msg.from_user.id in ADMIN_IDS))
@@ -190,9 +191,6 @@ async def save_video(message: Message, state: FSMContext):
     await message.answer("✅ Ссылка на видео сохранена!")
     await show_content_menu(message, sdg_id, age, edit_message=False)
 
-
-
-
 # Очистка контента
 @router.callback_query(F.data.startswith("edit_clear_"), F.func(is_admin_cb))
 async def clear_content(callback: CallbackQuery):
@@ -213,7 +211,7 @@ async def clear_content(callback: CallbackQuery):
 # Обработчик возврата в админку
 @router.callback_query(F.data == "admin_back_to_help", F.func(is_admin_cb))
 async def back_to_help(callback: CallbackQuery, state: FSMContext):
-    await state.clear()  # Сбрасываем состояние рассылки или редактирования
+    await state.clear()
     from keyboards.admin_kb import get_admin_help_kb
     await callback.message.edit_text(
         "👑 <b>Панель администратора:</b>\nВыберите действие на кнопках ниже.",

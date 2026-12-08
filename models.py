@@ -1,8 +1,6 @@
-from sqlalchemy import Column, Integer, BigInteger, String, DateTime, Text, UniqueConstraint
+from sqlalchemy import Column, Integer, BigInteger, String, DateTime, Text, UniqueConstraint, Boolean
 from sqlalchemy.ext.declarative import declarative_base
 from datetime import datetime
-from sqlalchemy import Boolean
-
 
 Base = declarative_base()
 
@@ -119,10 +117,24 @@ class VideoContest(Base):
     id = Column(Integer, primary_key=True)
     user_id = Column(BigInteger)
     username = Column(String, nullable=True)
-    video_file_id = Column(String)  # Сюда сохраним ID видео
+    media_type = Column(String, default='video')  # 'video', 'photo', 'document'
+    video_file_id = Column(String)  # file_id медиафайла
     description = Column(Text, nullable=True)
     status = Column(String, default='pending')  # pending, approved, rejected
     created_at = Column(DateTime, default=datetime.utcnow)
+
+class ContestVote(Base):
+    __tablename__ = "contest_votes"
+
+    id = Column(Integer, primary_key=True)
+    contest_id = Column(Integer)
+    admin_id = Column(BigInteger)
+    score = Column(Integer)  # Оценка от 1 до 5
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    __table_args__ = (
+        UniqueConstraint('contest_id', 'admin_id', name='uq_contest_admin_vote'),
+    )
 
 class SDGContent(Base):
     __tablename__ = "sdg_content"
