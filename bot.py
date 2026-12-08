@@ -25,7 +25,6 @@ from aiogram.types import BotCommand
 for r in (
     sdg_router,
     main_menu_router,
-    start_router,
     settings_router,
     questions_router,
     quiz_router,
